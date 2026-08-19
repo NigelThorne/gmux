@@ -86,6 +86,8 @@ export interface Session {
    */
   project_slug?: string
   project_index?: number
+  /** Named workstream within this session's matched project. */
+  subproject?: string
 }
 
 export interface Folder {

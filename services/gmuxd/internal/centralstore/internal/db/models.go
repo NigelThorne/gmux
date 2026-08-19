@@ -45,6 +45,7 @@ type LocalSession struct {
 	DriveMode             string
 	LaunchedFromSessionID sql.NullString
 	UnreadToken           string
+	Subproject            string
 }
 
 type ManualPeer struct {

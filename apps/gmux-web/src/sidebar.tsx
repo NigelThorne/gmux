@@ -5,6 +5,7 @@
  * callbacks and the mobile open/close toggle are passed as props.
  */
 
+import { Fragment } from 'preact'
 import { useState, useCallback, useRef, useEffect } from 'preact/hooks'
 import { needsReveal } from './sidebar-reveal'
 import { hasSessionSlugCollision, sessionPath, viewToPath } from './routing'
@@ -486,9 +487,22 @@ function FolderGroup({
   // mobile scroll-into-view). The header reads as collapsed; the one
   // row just sits beneath it.
   const shown = collapsed ? displayItems.filter(s => s.id === selId) : displayItems
+  // Group workstreams together inside their already-matched parent project.
+  // Preserve server order within each group and group order by first session.
+  const groupedShown = (() => {
+    const groups = new Map<string, Session[]>()
+    for (const session of shown) {
+      const key = session.subproject ?? ''
+      const group = groups.get(key) ?? []
+      group.push(session)
+      groups.set(key, group)
+    }
+    return [...groups.values()].flat()
+  })()
   // Drag-reorder is disabled while collapsed (the visible subset no
-  // longer maps onto the stored order) or under the alive-only toggle.
-  const dragDisabled = collapsed || !!aliveOnly
+  // longer maps onto the stored order), under the alive-only toggle, or when
+  // subproject sections would make a flat reorder ambiguous.
+  const dragDisabled = collapsed || !!aliveOnly || visible.some(s => !!s.subproject)
   // Folder spans multiple hosts iff its sessions don't all share the
   // same .peer value. In practice this is the devcontainer case: a
   // local project's folder containing both parent-local sessions
@@ -552,12 +566,13 @@ function FolderGroup({
           />
         )}
       </div>
-      {shown.length > 0 && (
+      {groupedShown.length > 0 && (
       <div class="folder-sessions">
-        {shown.map((s, i) => {
+        {groupedShown.map((s, i) => {
           const href = tabHref(sessionPath(folder.slug, s, folder.peer, hasSessionSlugCollision(s, sessions.value, projects.value)))
           const activity = activityById.get(s.id)
           const slot = slots.get(s.id)
+          const subprojectHeading = s.subproject && (i === 0 || groupedShown[i - 1].subproject !== s.subproject)
           const item = (
             <SessionItem
               key={s.id}
@@ -583,8 +598,7 @@ function FolderGroup({
             />
           )
           // No member to name and nothing else to count: one plain row.
-          if (!slot && !activity) return item
-          return (
+          const entry = !slot && !activity ? item : (
             <FamilyEntry
               key={s.id}
               selected={selId === s.id}
@@ -601,6 +615,10 @@ function FolderGroup({
               {item}
             </FamilyEntry>
           )
+          return <Fragment key={s.id}>
+            {subprojectHeading && <div class="subproject-heading">{s.subproject}</div>}
+            {entry}
+          </Fragment>
         })}
       </div>
       )}

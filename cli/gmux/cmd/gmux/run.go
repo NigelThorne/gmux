@@ -93,6 +93,9 @@ type runDirectives struct {
 	// (e.g. `gmux edit` invoked as $EDITOR inside an existing session).
 	// Flows into session meta so the UI can relate the two.
 	ParentSessionID string
+	// Subproject groups this session under a workstream within its
+	// automatically matched project. Empty means ungrouped.
+	Subproject string
 }
 
 // reapOnRegistrationFailure reports whether a runner should tear itself
@@ -202,6 +205,12 @@ func takeActiveSubagentReservation(getenv func(string) string, unsetenv func(str
 
 func runSession(args []string, attach bool, dir runDirectives) {
 	dir = inheritLaunchParent(dir, os.Getenv)
+	if dir.Subproject == "" {
+		dir.Subproject = os.Getenv("GMUX_SUBPROJECT")
+	}
+	if dir.Subproject != "" {
+		_ = os.Setenv("GMUX_SUBPROJECT", dir.Subproject)
+	}
 	activeSubagentReservation := takeActiveSubagentReservation(os.Getenv, os.Unsetenv)
 
 	// Resolve the adapter up front so we can short-circuit one-shot, non-session
@@ -378,6 +387,7 @@ func runSession(args []string, attach bool, dir runDirectives) {
 		Cwd:             workDir,
 		Adapter:         a.Name(),
 		ParentSessionID: dir.ParentSessionID,
+		Subproject:      dir.Subproject,
 		WorkspaceRoot:   wsRoot,
 		Remotes:         remotes,
 		SocketPath:      sockPath,
@@ -392,6 +402,9 @@ func runSession(args []string, attach bool, dir runDirectives) {
 		"GMUX_SOCKET=" + sockPath,
 		"GMUX_SESSION_ID=" + sessionID,
 		"GMUX_ADAPTER=" + a.Name(),
+	}
+	if dir.Subproject != "" {
+		env = append(env, "GMUX_SUBPROJECT="+dir.Subproject)
 	}
 	env = append(env, adapterEnv...)
 	env = append(env, sessionEditorEnv(os.LookupEnv, os.Executable)...)

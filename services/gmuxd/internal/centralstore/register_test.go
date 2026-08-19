@@ -57,6 +57,31 @@ func localPlacement(t *testing.T, s *Store, id SessionID) *placementRec {
 	return nil
 }
 
+func TestRegisterRunnerPersistsSubproject(t *testing.T) {
+	ctx := context.Background()
+	s := openKernelStore(t)
+	registrationCatalog(t, s)
+
+	first := registration("subproject", "shell", "/one", true, 1)
+	first.Subproject = "fix_123"
+	got, _, err := s.RegisterRunner(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Subproject != "fix_123" {
+		t.Fatalf("subproject = %q, want fix_123", got.Subproject)
+	}
+
+	resumed := registration("subproject", "shell", "/one", true, 2)
+	got, _, err = s.RegisterRunner(ctx, resumed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Subproject != "fix_123" {
+		t.Fatalf("subproject after resume = %q, want fix_123", got.Subproject)
+	}
+}
+
 func TestRegisterRunnerNewLiveAndFastDead(t *testing.T) {
 	ctx := context.Background()
 	s := openKernelStore(t)

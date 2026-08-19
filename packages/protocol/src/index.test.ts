@@ -17,6 +17,7 @@ describe('protocol schemas', () => {
       status: { active: true },
       terminal_cols: 120,
       terminal_rows: 40,
+      subproject: 'fix_123',
     })
 
     expect(result.id).toBe('1vshk4fu')
@@ -24,6 +25,7 @@ describe('protocol schemas', () => {
     expect(result.status?.active).toBe(true)
     expect(result.terminal_cols).toBe(120)
     expect(result.terminal_rows).toBe(40)
+    expect(result.subproject).toBe('fix_123')
   })
 
   it('parses session with null status', () => {

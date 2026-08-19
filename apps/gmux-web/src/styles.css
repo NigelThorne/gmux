@@ -679,6 +679,15 @@ body {
   padding-top: 1px;
 }
 
+.subproject-heading {
+  padding: 9px 8px 3px 24px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* ── Host suffix (project headers) ── */
 .host-suffix {
   font-weight: 400;

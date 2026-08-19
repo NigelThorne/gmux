@@ -118,6 +118,7 @@ func (c *Converter) session(row central.SessionRow) Session {
 		UnreadToken:     v.UnreadToken,
 		Slug:            v.Slug,
 		ConversationRef: v.ConversationRef,
+		Subproject:      v.Subproject,
 		LastOutputAt:    fmtMillisPtr(v.LastActivityAt),
 	}
 	// "status": null until the runner reports one — the durable

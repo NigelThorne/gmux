@@ -57,6 +57,7 @@ func main() {
 			ResumeID:    cmd.resumeID,
 			InitialCols: cmd.initialCols,
 			InitialRows: cmd.initialRows,
+			Subproject:  cmd.subproject,
 		})
 	case modeList:
 		os.Exit(cmdList(cmd.all, cmd.json))

@@ -432,6 +432,11 @@ describe('toUISession project stamp passthrough', () => {
     expect(ui.project_index).toBe(3)
   })
 
+  it('preserves a subproject workstream from the wire', () => {
+    const ui = toUISession({ id: '1vshk4fu', alive: true, subproject: 'fix_123' } as any)
+    expect(ui.subproject).toBe('fix_123')
+  })
+
   it('preserves project_index: 0 (falsy but valid first position)', () => {
     // 0 is the most common value (first session in a project) and is
     // falsy in JS. Guards against future ||-coercion regressions on

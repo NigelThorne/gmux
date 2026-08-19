@@ -33,8 +33,11 @@ type RunnerRegistration struct {
 	NewGeneration   bool
 	CreatedAt       UnixMillis
 	ParentSessionID *SessionID
-	ObservedAt      UnixMillis
-	Facts           RunnerFacts
+	// Subproject is a user-selected workstream. Empty means either ungrouped
+	// or a resume/re-observation, which preserves the durable prior value.
+	Subproject string
+	ObservedAt UnixMillis
+	Facts      RunnerFacts
 	// Evict is the conversation-takeover loser set: dead retained rows whose
 	// conversation the registering live runner covers (same opaque ref, or an
 	// ancestor per the adapter's lineage — resolved by the coordinator, which
@@ -200,6 +203,7 @@ func (s *Store) RegisterRunner(ctx context.Context, reg RunnerRegistration) (Ses
 			ID: reg.ID, Adapter: reg.Adapter, DriveMode: normalizeDriveMode(reg.DriveMode), CreatedAt: reg.CreatedAt,
 			Command: []string{}, Remotes: map[string]string{},
 			ParentSessionID: cloneSessionID(reg.ParentSessionID),
+			Subproject:      reg.Subproject,
 		}
 		if current.ParentSessionID != nil && evictedIDs[*current.ParentSessionID] {
 			current.ParentSessionID = nil
@@ -226,7 +230,7 @@ func (s *Store) RegisterRunner(ctx context.Context, reg RunnerRegistration) (Ses
 		raw, err = q.InsertSession(ctx, db.InsertSessionParams{
 			ID: string(current.ID), Adapter: current.Adapter, DriveMode: current.DriveMode, ConversationRef: nullString(current.ConversationRef),
 			CommandJson: cmd, Cwd: current.CWD, WorkspaceRoot: nullString(current.WorkspaceRoot), RemotesJson: rem,
-			Slug: nullString(current.Slug), SlugBase: nullString(current.SlugBase), ShellTitle: nullString(current.ShellTitle), AdapterTitle: nullString(current.AdapterTitle), Subtitle: nullString(current.Subtitle),
+			Slug: nullString(current.Slug), SlugBase: nullString(current.SlugBase), ShellTitle: nullString(current.ShellTitle), AdapterTitle: nullString(current.AdapterTitle), Subtitle: nullString(current.Subtitle), Subproject: current.Subproject,
 			Active: boolInt(current.Active), Interrupted: boolInt(current.Interrupted), Unread: boolInt(current.Unread), UnreadToken: current.UnreadToken, HasError: boolInt(current.Error), StatusReported: boolInt(current.StatusReported), CreatedAtMs: int64(current.CreatedAt),
 			StartedAtMs: nullMillis(current.StartedAt), ExitedAtMs: nullMillis(current.ExitedAt), LastActivityAtMs: nullMillis(current.LastActivityAt), ExitCode: nullInt(current.ExitCode),
 			TerminalCols: nullUint(current.TerminalCols), TerminalRows: nullUint(current.TerminalRows),
@@ -278,6 +282,9 @@ func (s *Store) RegisterRunner(ctx context.Context, reg RunnerRegistration) (Ses
 			current.StartedAt = nil
 		}
 		genBaseline := current
+		if reg.Subproject != "" {
+			current.Subproject = reg.Subproject
+		}
 		previousSlugBase := current.SlugBase
 		if err = mergeRunnerFacts(&current, reg.Facts); err != nil {
 			return Session{}, MutationResult{}, err
@@ -304,7 +311,7 @@ func (s *Store) RegisterRunner(ctx context.Context, reg RunnerRegistration) (Ses
 			}
 			n, updateErr := q.UpdateRunnerRegistration(ctx, db.UpdateRunnerRegistrationParams{
 				ConversationRef: nullString(current.ConversationRef), CommandJson: cmd, Cwd: current.CWD, WorkspaceRoot: nullString(current.WorkspaceRoot), RemotesJson: rem,
-				Slug: nullString(current.Slug), SlugBase: nullString(current.SlugBase), ShellTitle: nullString(current.ShellTitle), AdapterTitle: nullString(current.AdapterTitle), Subtitle: nullString(current.Subtitle),
+				Slug: nullString(current.Slug), SlugBase: nullString(current.SlugBase), ShellTitle: nullString(current.ShellTitle), AdapterTitle: nullString(current.AdapterTitle), Subtitle: nullString(current.Subtitle), Subproject: current.Subproject,
 				Active: boolInt(current.Active), Interrupted: boolInt(current.Interrupted), Unread: boolInt(current.Unread), UnreadToken: current.UnreadToken, HasError: boolInt(current.Error), StatusReported: boolInt(current.StatusReported), StartedAtMs: nullMillis(current.StartedAt), ExitedAtMs: nullMillis(current.ExitedAt),
 				LastActivityAtMs: nullMillis(current.LastActivityAt), ExitCode: nullInt(current.ExitCode), TerminalCols: nullUint(current.TerminalCols), TerminalRows: nullUint(current.TerminalRows),
 				ID: string(reg.ID), RowVersion: int64(before.Version),

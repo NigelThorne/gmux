@@ -27,7 +27,7 @@ the new form — see [Migrating to 2.0](/migrating-to-2/).
 
 ## Running a command
 
-### `gmux -- <command> [args...]`
+### `gmux [--subproject <name>] -- <command> [args...]`
 
 Run a command inside a gmux session. Everything after `--` is your command,
 verbatim — including its own flags. The session registers with gmuxd and
@@ -38,7 +38,10 @@ gmux -- bash
 gmux -- python3 main.py
 gmux -- pi "build the feature"
 gmux -- npm run dev           # any long-running command
+gmux --subproject fix_123 -- pi
 ```
+
+`--subproject` groups sessions under a named workstream within their normally matched project. Nested gmux sessions inherit it; use `--subproject` again to override it. Sessions without the flag remain in the project’s default list.
 
 There's no bare shorthand: `gmux pytest` is an "unknown command" error (gmux
 suggests the `gmux -- pytest` form). If you run commands constantly,

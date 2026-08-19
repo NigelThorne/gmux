@@ -46,6 +46,7 @@ type command struct {
 
 	// run (modeRun / internal __run)
 	detach      bool
+	subproject  string   // project-scoped workstream name for this launch
 	runArgs     []string // the wrapped command, verbatim
 	resumeID    string   // internal: reuse this session id
 	initialCols int      // internal: pre-size PTY width
@@ -143,16 +144,35 @@ func parseCLI(args []string) (*command, error) {
 		return &command{mode: modeHelp}, nil
 	}
 
-	// Consume leading global flags. Only -d/--detach is global, and it
-	// is valid solely on the run form (gmux -d -- <cmd>).
+	// Consume leading run directives. They are valid only with the explicit
+	// `-- <cmd>` form, so child arguments remain fully verbatim.
 	detach := false
-	for len(args) > 0 && (args[0] == "-d" || args[0] == "--detach") {
-		detach = true
-		args = args[1:]
+	subproject := ""
+	for len(args) > 0 {
+		switch {
+		case args[0] == "-d" || args[0] == "--detach":
+			detach = true
+			args = args[1:]
+		case args[0] == "--subproject":
+			if len(args) < 2 || args[1] == "" {
+				return nil, errors.New("--subproject requires a non-empty name")
+			}
+			subproject = args[1]
+			args = args[2:]
+		case strings.HasPrefix(args[0], "--subproject="):
+			subproject = strings.TrimPrefix(args[0], "--subproject=")
+			if subproject == "" {
+				return nil, errors.New("--subproject requires a non-empty name")
+			}
+			args = args[1:]
+		default:
+			goto directivesDone
+		}
 	}
 
+directivesDone:
 	if len(args) == 0 {
-		return nil, errors.New("-d/--detach requires a command: gmux -d -- <cmd>")
+		return nil, errors.New("-d/--detach and --subproject require a command: gmux [flags] -- <cmd>")
 	}
 
 	head := args[0]
@@ -164,12 +184,12 @@ func parseCLI(args []string) (*command, error) {
 		if len(rest) == 0 {
 			return nil, errors.New("gmux -- requires a command")
 		}
-		return &command{mode: modeRun, detach: detach, runArgs: rest}, nil
+		return &command{mode: modeRun, detach: detach, subproject: subproject, runArgs: rest}, nil
 	}
 
-	// Past this point -d makes no sense — it only pairs with `--`.
-	if detach {
-		return nil, errors.New("-d/--detach only applies to 'gmux -- <cmd>'")
+	// Past this point run directives make no sense — they only pair with `--`.
+	if detach || subproject != "" {
+		return nil, errors.New("-d/--detach and --subproject only apply to 'gmux [flags] -- <cmd>'")
 	}
 
 	switch head {

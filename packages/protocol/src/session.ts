@@ -70,6 +70,7 @@ export const SessionSchema = z.object({
   // is the session's authoritative position inside that project.
   project_slug: z.string().optional(),
   project_index: z.number().int().nonnegative().optional(),
+  subproject: z.string().optional(),
 })
 
 export const AttachResponseSchema = z.object({

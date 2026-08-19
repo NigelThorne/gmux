@@ -30,6 +30,15 @@ func TestParseCLI(t *testing.T) {
 					t.Error("detach should be false")
 				}
 			}},
+		{name: "run with subproject", args: []string{"--subproject", "fix_123", "--", "pi", "--new"}, wantMode: modeRun,
+			check: func(t *testing.T, c *command) {
+				if c.subproject != "fix_123" {
+					t.Errorf("subproject = %q, want fix_123", c.subproject)
+				}
+				if strings.Join(c.runArgs, " ") != "pi --new" {
+					t.Errorf("runArgs = %v, child flags must pass through", c.runArgs)
+				}
+			}},
 		{name: "detached run", args: []string{"-d", "--", "server"}, wantMode: modeRun,
 			check: func(t *testing.T, c *command) {
 				if !c.detach {

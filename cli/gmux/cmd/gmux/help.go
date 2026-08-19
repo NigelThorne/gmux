@@ -20,6 +20,7 @@ func printUsage(w io.Writer) {
 Run a command:
   gmux -- <cmd> [args]              run a command in a new session
   gmux -d -- <cmd> [args]           ... detached; prints the session id
+  gmux --subproject <name> -- <cmd>  group a session under a project workstream
 
 Drive an agent (semantic turn control):
   gmux agent prompt <id> <prompt>   prompt an agent, wait, print its exchange report

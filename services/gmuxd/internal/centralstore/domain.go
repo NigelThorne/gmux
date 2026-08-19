@@ -42,8 +42,10 @@ type Session struct {
 	CWD, WorkspaceRoot                                        string
 	Remotes                                                   map[string]string
 	Slug, SlugBase, ShellTitle, AdapterTitle, Subtitle, Title string
-	Active, Unread, Error, Interrupted                        bool
-	UnreadToken                                               string
+	// Subproject is a project-scoped workstream selected at session launch.
+	Subproject                         string
+	Active, Unread, Error, Interrupted bool
+	UnreadToken                        string
 	// StatusReported records whether the CURRENT runner generation ever
 	// reported an active/error status for this row (runner-authoritative,
 	// generation-scoped; the production model's Status != nil, which
@@ -72,7 +74,7 @@ type NewSession struct {
 	CWD, WorkspaceRoot                       string
 	Remotes                                  map[string]string
 	Slug, SlugBase, ShellTitle, AdapterTitle string
-	Subtitle                                 string
+	Subtitle, Subproject                     string
 	Active, Unread, Error, Interrupted       bool
 	UnreadToken                              string
 	// StatusReported marks the status facts as runner-reported. Implied
@@ -305,7 +307,7 @@ func marshalWhole(command []string, remotes map[string]string) (string, string, 
 }
 
 func sessionFromDB(v db.LocalSession) (Session, error) {
-	out := Session{ID: SessionID(v.ID), Version: RowVersion(v.RowVersion), Adapter: v.Adapter, DriveMode: v.DriveMode, ConversationRef: v.ConversationRef.String, CWD: v.Cwd, WorkspaceRoot: v.WorkspaceRoot.String, Slug: v.Slug.String, SlugBase: v.SlugBase.String, ShellTitle: v.ShellTitle.String, AdapterTitle: v.AdapterTitle.String, Subtitle: v.Subtitle.String, CreatedAt: UnixMillis(v.CreatedAtMs)}
+	out := Session{ID: SessionID(v.ID), Version: RowVersion(v.RowVersion), Adapter: v.Adapter, DriveMode: v.DriveMode, ConversationRef: v.ConversationRef.String, CWD: v.Cwd, WorkspaceRoot: v.WorkspaceRoot.String, Slug: v.Slug.String, SlugBase: v.SlugBase.String, ShellTitle: v.ShellTitle.String, AdapterTitle: v.AdapterTitle.String, Subtitle: v.Subtitle.String, Subproject: v.Subproject, CreatedAt: UnixMillis(v.CreatedAtMs)}
 	if v.RowVersion < 1 || v.CreatedAtMs < 0 {
 		return Session{}, errors.New("centralstore: corrupt session numeric value")
 	}
@@ -429,7 +431,7 @@ func (s *Store) InsertSession(ctx context.Context, v NewSession) (Session, Mutat
 		}
 		return nullString(string(*v.ParentSessionID))
 	}()
-	row, err := q.InsertSession(ctx, db.InsertSessionParams{ID: string(v.ID), Adapter: v.Adapter, DriveMode: normalizeDriveMode(v.DriveMode), ConversationRef: nullString(v.ConversationRef), CommandJson: cmd, Cwd: v.CWD, WorkspaceRoot: nullString(v.WorkspaceRoot), RemotesJson: rem, Slug: nullString(v.Slug), SlugBase: nullString(v.SlugBase), ShellTitle: nullString(v.ShellTitle), AdapterTitle: nullString(v.AdapterTitle), Subtitle: nullString(v.Subtitle), Active: boolInt(v.Active), Interrupted: boolInt(v.Interrupted), Unread: boolInt(v.Unread), UnreadToken: v.UnreadToken, HasError: boolInt(v.Error), StatusReported: boolInt(v.StatusReported || v.Active || v.Error || v.Interrupted), CreatedAtMs: int64(v.CreatedAt), StartedAtMs: nullMillis(v.StartedAt), ExitedAtMs: nullMillis(v.ExitedAt), LastActivityAtMs: nullMillis(v.LastActivityAt), ExitCode: nullInt(v.ExitCode), TerminalCols: nullUint(v.TerminalCols), TerminalRows: nullUint(v.TerminalRows), ParentSessionID: parent, LaunchedFromSessionID: parent})
+	row, err := q.InsertSession(ctx, db.InsertSessionParams{ID: string(v.ID), Adapter: v.Adapter, DriveMode: normalizeDriveMode(v.DriveMode), ConversationRef: nullString(v.ConversationRef), CommandJson: cmd, Cwd: v.CWD, WorkspaceRoot: nullString(v.WorkspaceRoot), RemotesJson: rem, Slug: nullString(v.Slug), SlugBase: nullString(v.SlugBase), ShellTitle: nullString(v.ShellTitle), AdapterTitle: nullString(v.AdapterTitle), Subtitle: nullString(v.Subtitle), Subproject: v.Subproject, Active: boolInt(v.Active), Interrupted: boolInt(v.Interrupted), Unread: boolInt(v.Unread), UnreadToken: v.UnreadToken, HasError: boolInt(v.Error), StatusReported: boolInt(v.StatusReported || v.Active || v.Error || v.Interrupted), CreatedAtMs: int64(v.CreatedAt), StartedAtMs: nullMillis(v.StartedAt), ExitedAtMs: nullMillis(v.ExitedAt), LastActivityAtMs: nullMillis(v.LastActivityAt), ExitCode: nullInt(v.ExitCode), TerminalCols: nullUint(v.TerminalCols), TerminalRows: nullUint(v.TerminalRows), ParentSessionID: parent, LaunchedFromSessionID: parent})
 	if err != nil {
 		return Session{}, MutationResult{}, fmt.Errorf("centralstore: insert session: %w", err)
 	}

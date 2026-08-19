@@ -1290,6 +1290,7 @@ export function toUISession(s: ProtocolSession): Session {
     // is load-bearing rather than incidental.
     project_slug: s.project_slug || undefined,
     project_index: s.project_index,
+    subproject: s.subproject || undefined,
   }
 }
 

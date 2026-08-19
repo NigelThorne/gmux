@@ -257,7 +257,7 @@ func (q *Queries) GetMetadata(ctx context.Context, key string) (string, error) {
 }
 
 const getSession = `-- name: GetSession :one
-SELECT id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token FROM local_sessions WHERE id = ?
+SELECT id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token, subproject FROM local_sessions WHERE id = ?
 `
 
 func (q *Queries) GetSession(ctx context.Context, id string) (LocalSession, error) {
@@ -295,6 +295,7 @@ func (q *Queries) GetSession(ctx context.Context, id string) (LocalSession, erro
 		&i.DriveMode,
 		&i.LaunchedFromSessionID,
 		&i.UnreadToken,
+		&i.Subproject,
 	)
 	return i, err
 }
@@ -454,12 +455,12 @@ func (q *Queries) InsertProjectRule(ctx context.Context, arg InsertProjectRulePa
 const insertSession = `-- name: InsertSession :one
 INSERT INTO local_sessions (
     id, adapter, drive_mode, conversation_ref, command_json, cwd, workspace_root,
-    remotes_json, slug, slug_base, shell_title, adapter_title, subtitle,
+    remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, subproject,
     active, interrupted, unread, unread_token, has_error, status_reported, created_at_ms, started_at_ms,
     exited_at_ms, last_activity_at_ms, exit_code, terminal_cols, terminal_rows,
     parent_session_id, launched_from_session_id
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token, subproject
 `
 
 type InsertSessionParams struct {
@@ -476,6 +477,7 @@ type InsertSessionParams struct {
 	ShellTitle            sql.NullString
 	AdapterTitle          sql.NullString
 	Subtitle              sql.NullString
+	Subproject            string
 	Active                int64
 	Interrupted           int64
 	Unread                int64
@@ -508,6 +510,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (L
 		arg.ShellTitle,
 		arg.AdapterTitle,
 		arg.Subtitle,
+		arg.Subproject,
 		arg.Active,
 		arg.Interrupted,
 		arg.Unread,
@@ -557,6 +560,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (L
 		&i.DriveMode,
 		&i.LaunchedFromSessionID,
 		&i.UnreadToken,
+		&i.Subproject,
 	)
 	return i, err
 }
@@ -728,7 +732,7 @@ func (q *Queries) ListProjectRules(ctx context.Context) ([]ProjectMatchRule, err
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token FROM local_sessions ORDER BY id
+SELECT id, row_version, adapter, conversation_ref, command_json, cwd, workspace_root, remotes_json, slug, slug_base, shell_title, adapter_title, subtitle, active, interrupted, unread, has_error, status_reported, created_at_ms, started_at_ms, exited_at_ms, last_activity_at_ms, dismissed_at_ms, exit_code, terminal_cols, terminal_rows, parent_session_id, promoted_to_root, drive_mode, launched_from_session_id, unread_token, subproject FROM local_sessions ORDER BY id
 `
 
 func (q *Queries) ListSessions(ctx context.Context) ([]LocalSession, error) {
@@ -772,6 +776,7 @@ func (q *Queries) ListSessions(ctx context.Context) ([]LocalSession, error) {
 			&i.DriveMode,
 			&i.LaunchedFromSessionID,
 			&i.UnreadToken,
+			&i.Subproject,
 		); err != nil {
 			return nil, err
 		}
@@ -1109,7 +1114,7 @@ const updateRunnerRegistration = `-- name: UpdateRunnerRegistration :execrows
 UPDATE local_sessions SET
     row_version = row_version + 1,
     conversation_ref = ?, command_json = ?, cwd = ?, workspace_root = ?,
-    remotes_json = ?, slug = ?, slug_base = ?, shell_title = ?, adapter_title = ?, subtitle = ?,
+    remotes_json = ?, slug = ?, slug_base = ?, shell_title = ?, adapter_title = ?, subtitle = ?, subproject = ?,
     active = ?, interrupted = ?, unread = ?, unread_token = ?, has_error = ?, status_reported = ?,
     started_at_ms = ?, exited_at_ms = ?, last_activity_at_ms = ?, exit_code = ?,
     terminal_cols = ?, terminal_rows = ?, dismissed_at_ms = NULL
@@ -1127,6 +1132,7 @@ type UpdateRunnerRegistrationParams struct {
 	ShellTitle       sql.NullString
 	AdapterTitle     sql.NullString
 	Subtitle         sql.NullString
+	Subproject       string
 	Active           int64
 	Interrupted      int64
 	Unread           int64
@@ -1155,6 +1161,7 @@ func (q *Queries) UpdateRunnerRegistration(ctx context.Context, arg UpdateRunner
 		arg.ShellTitle,
 		arg.AdapterTitle,
 		arg.Subtitle,
+		arg.Subproject,
 		arg.Active,
 		arg.Interrupted,
 		arg.Unread,

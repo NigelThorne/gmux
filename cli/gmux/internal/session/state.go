@@ -33,6 +33,11 @@ type State struct {
 	// Empty for top-level sessions. Immutable after creation.
 	ParentSessionID string `json:"parent_session_id,omitempty"`
 
+	// Subproject is the project-scoped workstream selected for this launch.
+	// It is immutable runner metadata; gmuxd validates that inherited values
+	// remain in the same matched project as their parent.
+	Subproject string `json:"subproject,omitempty"`
+
 	// Process state (owned by runner)
 	Alive     bool   `json:"alive"`
 	Pid       int    `json:"pid"`
@@ -132,6 +137,7 @@ type Config struct {
 	WorkspaceRoot   string
 	Remotes         map[string]string
 	ParentSessionID string
+	Subproject      string
 }
 
 // New creates a new session state.
@@ -145,6 +151,7 @@ func New(cfg Config) *State {
 		WorkspaceRoot:   cfg.WorkspaceRoot,
 		Remotes:         cfg.Remotes,
 		ParentSessionID: cfg.ParentSessionID,
+		Subproject:      cfg.Subproject,
 		SocketPath:      cfg.SocketPath,
 		BinaryHash:      cfg.BinaryHash,
 		RunnerVersion:   cfg.RunnerVersion,
